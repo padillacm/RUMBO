@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-26
+
+Maintenance release: the CLI, the sensors and the templates are the same as in 0.5.0.
+
+### Security
+- `uv.lock`, which the source distribution includes, moves the development dependency
+  `filelock` from 4.2.9, which has published advisories, to 4.7.0. `rumbo` has no runtime
+  dependencies, so installing 0.5.0 never installed `filelock`.
+
 ## [0.5.0] - 2026-11-21
 
 Fixes from two external audits of v0.4.0; the findings and their evidence are in
