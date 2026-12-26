@@ -35,10 +35,20 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Index for the reviewer (it can open files but not search)
+        run: |
+          {
+            echo "# Files"
+            git ls-files specs tests docs/adr src
+            echo "# Requirement ids (file:line)"
+            git grep -nE 'F-[0-9]{4}\.R[0-9]+' -- specs tests || true
+          } > review-index.txt
+
       - name: Review
         id: review
         # The action restores .claude/ and AGENTS.md from the base branch, so a pull request
-        # cannot rewrite the criteria it is reviewed with.
+        # cannot rewrite those criteria. It CAN change this workflow, prompt included: read any
+        # diff of this file by hand.
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -52,8 +62,9 @@ jobs:
             - Get the diff with `gh pr diff ${{ github.event.pull_request.number }}` and the
               description with `gh pr view ${{ github.event.pull_request.number }}`.
               Run those commands exactly as written; no other command is available.
-            - You cannot run `rumbo trace`: search specs/ and tests/ for the requirement ids. If no
-              spec applies, say so in one line and leave the table out.
+            - You cannot run `rumbo trace` or search. Read review-index.txt instead: the files of
+              specs/, tests/, docs/adr/ and src/, and every requirement id with its file and line.
+              If no spec applies, say so in one line and leave the table out.
             - ci.yml already runs the tests, linters and sensors. Do not repeat their work or
               claim that you ran them.
 
