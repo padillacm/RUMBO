@@ -40,9 +40,20 @@ jobs:
           {
             echo "# Files"
             git ls-files specs tests docs/adr src
-            echo "# Requirement ids (file:line)"
-            git grep -nE 'F-[0-9]{4}\.R[0-9]+' -- specs tests || true
+            echo "# Requirements declared (Rk in specs/NNNN-*.md is F-NNNN.Rk)"
+            git grep -noE '^[-*+] +\**R[0-9]+' -- specs || true
+            echo "# Requirements named by the tests (file:line:id)"
+            git grep -noE 'F-[0-9]{4}\.R[0-9]+' -- tests || true
           } > review-index.txt
+
+      - name: Inline comments already posted (only the bot's own)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMENTS: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/comments
+        run: |
+          gh api --paginate "$COMMENTS" --jq '.[]
+            | select(.user.login == "github-actions[bot]")
+            | "## \(.path):\(.line // .original_line)\n\(.body)\n"' > review-previous.txt
 
       - name: Review
         id: review
@@ -63,8 +74,11 @@ jobs:
               description with `gh pr view ${{ github.event.pull_request.number }}`.
               Run those commands exactly as written; no other command is available.
             - You cannot run `rumbo trace` or search. Read review-index.txt instead: the files of
-              specs/, tests/, docs/adr/ and src/, and every requirement id with its file and line.
-              If no spec applies, say so in one line and leave the table out.
+              specs/, tests/, docs/adr/ and src/, the requirements each spec declares and the ones
+              the tests name. If one read does not return the whole file, read the rest. If no
+              spec applies, say so in one line and leave the table out.
+            - review-previous.txt has your inline comments from earlier pushes. Do not post one
+              again; if the problem is still there, name it only in the summary.
             - ci.yml already runs the tests, linters and sensors. Do not repeat their work or
               claim that you ran them.
 
@@ -91,5 +105,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
           SUMMARY: ${{ fromJSON(steps.review.outputs.structured_output).summary }}
-        run: gh pr comment "$PR" --edit-last --create-if-none --body "$SUMMARY"
+        # The commit makes a stale recommendation visible when a later run fails.
+        run: |
+          gh pr comment "$PR" --edit-last --create-if-none --body "$SUMMARY
+
+          Reviewed commit: $SHA"
